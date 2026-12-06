@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Any
 
 from internal.constants import (
     AGGREGATED_PROFILES_FNAME,
@@ -8,7 +9,9 @@ from internal.constants import (
 )
 
 
-def load_aggregate_from_disk(output_fname: str = AGGREGATED_PROFILES_FNAME) -> dict:
+def load_aggregate_from_disk(
+    output_fname: str = AGGREGATED_PROFILES_FNAME,
+) -> dict[str, dict[str, Any]]:
     try:
         with Path(f"{OUTPUT_FOLDER_NAME}/{output_fname}").open(
             encoding="utf8",

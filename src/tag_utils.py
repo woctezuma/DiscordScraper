@@ -1,3 +1,5 @@
+from typing import Any
+
 from src.member_utils import load_member_dictionaries
 
 NUM_MEMBER_THRESHOLD = 150
@@ -6,8 +8,10 @@ NUM_DIGITS_DISPLAYED = 4
 NUM_MEMBERS_DISPLAYED = 3
 
 
-def list_tags(member_dictionaries: dict) -> dict:
-    tags = {}
+def list_tags(
+    member_dictionaries: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    tags: dict[str, dict[str, Any]] = {}
     for member_id, member_data in member_dictionaries.items():
         tag_guild_id = member_data["tag_guild_id"]
         if tag_guild_id:
@@ -32,7 +36,7 @@ def format_tag_info(
 
 
 def display_tags() -> None:
-    d = load_member_dictionaries()
+    d: dict[str, dict[str, Any]] = load_member_dictionaries()
 
     tags = list_tags(d)
 

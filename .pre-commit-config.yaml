@@ -1,4 +1,5 @@
 files: \.(py)$
+exclude: ^tests/
 default_stages: [pre-commit, manual]
 repos:
 

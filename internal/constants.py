@@ -26,4 +26,9 @@ default_data = {
     "purge_old_data": False,
     "download_bio": True,
     "channel_id": 0,
+    "skip_bots": True,
+    "min_join_days": 0,
+    "required_roles": [],
+    "export_format": "json",
+    "concurrency_limit": 5,
 }

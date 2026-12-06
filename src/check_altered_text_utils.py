@@ -1,14 +1,16 @@
+from typing import Any
+
 from src.check_raw_text_utils import check_word
 
 
-def get_max_word_length(data: dict, fields: list[str]) -> int:
+def get_max_word_length(data: dict[str, Any], fields: list[str]) -> int:
     word_lengths = [len(data[f]) for f in fields if data[f]]
     return max(word_lengths) if word_lengths else 0
 
 
 def check_altered_word(
     word: str,
-    data: dict,
+    data: dict[str, Any],
     fields: list[str],
     separator: str = "",
 ) -> bool:

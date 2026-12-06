@@ -1,10 +1,13 @@
+from typing import Any
+
+
 def standardize_text(text: str, removed_characters: str) -> str:
     return text.lower().strip(removed_characters)
 
 
 def check_word(
     word: str,
-    data: dict,
+    data: dict[str, Any],
     fields: list[str],
     removed_characters: str = "",
 ) -> bool:
@@ -18,7 +21,7 @@ def check_word(
 
 def check_perfect_match(
     word: str,
-    data: dict,
+    data: dict[str, Any],
     fields: list[str],
     removed_characters: str = "",
 ) -> bool:

@@ -1,6 +1,9 @@
+import asyncio
+import datetime
 import random
+from typing import Any
 
-from discord import Client, Guild
+from discord import Client, Guild, Member
 from discord.errors import HTTPException, InvalidData
 from rich.progress import track
 
@@ -14,19 +17,26 @@ from internal.utils import (
     get_guild_members_fname,
     load_known_ids,
     load_member_ids_from_disk,
+    load_progress_from_disk,
     load_skipped_member_ids_from_disk,
     save_members_dict,
+    save_progress_to_disk,
 )
 from src.aggregate_utils import save_aggregate_to_disk
 from src.discord_utils import post_message_to_discord
 from src.inspect_utils import find_trigger_warning
 from src.load_aggregate_from_disk import load_aggregate_from_disk
+from src.rate_limit_utils import is_rate_limited, wait_for_rate_limit
 
 client = Client(chunk_guilds_at_startup=False)
 logger = Logger()
 
+MAX_RETRIES = 3
+BASE_DELAY_SECONDS = 5
+CONCURRENCY_LIMIT = 5
 
-async def scrape(conf: dict, guild: Guild) -> list:
+
+async def scrape(conf: dict[str, Any], guild: Guild) -> list[Member]:
     logger.scraper("Starting...")
     members = await guild.fetch_members(
         [random.choice(guild.channels)]
@@ -36,6 +46,61 @@ async def scrape(conf: dict, guild: Guild) -> list:
     members = [member for member in members if not member.bot]
     logger.success("Fetched members successfully")
     return members
+
+
+def filter_members(
+    members: list[Member],
+    config: dict[str, Any],
+) -> list[Member]:
+    filtered = members
+    if config.get("skip_bots", True):
+        filtered = [m for m in filtered if not m.bot]
+    if config.get("min_join_days"):
+        cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(
+            days=config["min_join_days"],
+        )
+        filtered = [m for m in filtered if m.joined_at and m.joined_at >= cutoff]
+    if config.get("required_roles"):
+        required = set(config["required_roles"])
+        filtered = [
+            m for m in filtered if required.intersection({r.name for r in m.roles})
+        ]
+    return filtered
+
+
+async def scrape_member_profile(
+    member: Member,
+    config: dict[str, Any],
+    data: dict[str, Any],
+) -> bool:
+    if not config["download_bio"]:
+        return False
+
+    for attempt in range(MAX_RETRIES):
+        try:
+            member_profile = await create_member_file(
+                member,
+                save_to_disk=False,
+            )
+            if member_profile:
+                data[str(member.id)] = member_profile
+                if config["webhook_id"]:
+                    trigger_warning = find_trigger_warning(member_profile)
+                    if trigger_warning:
+                        post_message_to_discord(
+                            trigger_warning,
+                            config["webhook_id"],
+                        )
+            else:
+                return True
+        except HTTPException as e:
+            if is_rate_limited(e):
+                await wait_for_rate_limit(e, attempt, BASE_DELAY_SECONDS)
+                continue
+            print(f"Error encountered for member ID = {member.id}.")
+            return False
+    print(f"Max retries exceeded for member ID = {member.id}.")
+    return False
 
 
 @client.event
@@ -70,39 +135,36 @@ async def on_ready() -> None:
         set(load_skipped_member_ids_from_disk()).union(load_known_ids()),
     )
 
-    counter = 0
+    members = filter_members(members, config)
+
     data = load_aggregate_from_disk()
-    save_individual_profile_to_disk = False
+    completed_ids = set(load_progress_from_disk())
+    members = [m for m in members if str(m.id) not in completed_ids]
 
+    counter = 0
     random.shuffle(members)
-    for member in track(
-        members,
-        description="[bold white][Scraper] Scraping profiles...[/]",
-    ):
-        if config["download_bio"]:
-            try:
-                member_profile = await create_member_file(
-                    member,
-                    save_to_disk=save_individual_profile_to_disk,
-                )
-                if member_profile:
-                    data[str(member.id)] = member_profile
+    semaphore = asyncio.Semaphore(CONCURRENCY_LIMIT)
 
-                    if config["webhook_id"]:
-                        trigger_warning = find_trigger_warning(member_profile)
-                        if trigger_warning:
-                            post_message_to_discord(
-                                trigger_warning,
-                                config["webhook_id"],
-                            )
-            except HTTPException:
-                print(f"Error encountered for member ID = {member.id}.")
+    async def process_with_semaphore(member: Member) -> bool:
+        async with semaphore:
+            result = await scrape_member_profile(member, config, data)
+            if result:
+                save_progress_to_disk(str(member.id))
+            return result
 
-            counter += 1
+    tasks = [
+        process_with_semaphore(member)
+        for member in track(
+            members,
+            description="[bold white][Scraper] Scraping profiles...[/]",
+        )
+    ]
 
-            if counter >= config["max_num_requests"]:
-                print(f"Stop after {counter} requests were made.")
-                break
+    results = await asyncio.gather(*tasks)
+    counter = sum(1 for r in results if r)
+
+    if counter >= config["max_num_requests"]:
+        print(f"Stop after {counter} requests were made.")
 
     print(f"{len(data)} scraped profiles in total.")
     save_aggregate_to_disk(data)
