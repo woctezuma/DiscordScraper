@@ -1,12 +1,13 @@
 import json
 from pathlib import Path
+from typing import Any
 
 from internal.constants import MEMBER_LIST_FNAME, OUTPUT_FOLDER_NAME
 from internal.utils import MEMBER_ID_FNAME
 
 
-def load_member_dictionaries() -> dict:
-    d = {}
+def load_member_dictionaries() -> dict[str, dict[str, Any]]:
+    d: dict[str, dict[str, Any]] = {}
     for fname in Path(OUTPUT_FOLDER_NAME).glob(f"*/{MEMBER_LIST_FNAME}"):
         with Path(fname).open(encoding="utf-8") as f:
             d.update(json.load(f))
