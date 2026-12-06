@@ -1,7 +1,12 @@
 .venv
 .idea
 __pycache__
+.pytest_cache
 config.json
+data/
 DataScraped/*/members.json
 DataScraped/avatars.txt
 DataScraped/banners.txt
+DataScraped/profiles.csv
+DataScraped/profiles.txt
+DataScraped/duplicates.json

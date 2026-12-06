@@ -3,7 +3,7 @@ import shutil
 import string
 from functools import cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from discord import Asset, Guild, Member, MemberFlags, PublicUserFlags
 from rich import print as pprint
@@ -23,6 +23,7 @@ DUMMY_ROLE = "@everyone"
 DATA_FOLDER_NAME = "data/"
 MEMBER_ID_FNAME = f"{DATA_FOLDER_NAME}ids.txt"
 SKIPPED_MEMBER_ID_FNAME = f"{DATA_FOLDER_NAME}ids_skipped.txt"
+PROGRESS_FNAME = f"{DATA_FOLDER_NAME}progress.txt"
 
 
 class DummyMember(NamedTuple):
@@ -40,7 +41,7 @@ def filter_out_specific_ids(
     return [e for e in members if e.id not in skipped_member_ids]
 
 
-def build_known_ids(lst: list) -> frozenset[int]:
+def build_known_ids(lst: list[Any]) -> frozenset[int]:
     return frozenset(int(i) for i in lst)
 
 
@@ -49,7 +50,7 @@ def load_ids_from_aggregate() -> list[int]:
     return [e["id"] for e in aggregate.values()]
 
 
-def list_individual_profiles() -> list:
+def list_individual_profiles() -> list[Path]:
     return list(Path(MEMBER_FOLDER_NAME).glob("*/*.json"))
 
 
@@ -120,9 +121,9 @@ class Logger:
 
 
 @cache
-def get_account_settings() -> dict:
+def get_account_settings() -> dict[str, Any]:
     with Path("config.json").open(encoding="utf-8") as f:
-        config = json.load(f)
+        config: dict[str, Any] = json.load(f)
     config |= find_config_in_environment()
     return config
 
@@ -139,8 +140,8 @@ def list_flag_names(flags: PublicUserFlags | MemberFlags) -> list[str]:
     return sorted([f for f in flags.VALID_FLAGS if getattr(flags, f)])
 
 
-def get_members_dict(members: list[Member]) -> dict:
-    d = {}
+def get_members_dict(members: list[Member]) -> dict[int, dict[str, Any]]:
+    d: dict[int, dict[str, Any]] = {}
 
     for e in members:
         d[e.id] = {
@@ -184,6 +185,20 @@ def load_skipped_member_ids_from_disk() -> list[int]:
     return load_member_ids_from_disk(SKIPPED_MEMBER_ID_FNAME)
 
 
+def load_progress_from_disk(fname: str = PROGRESS_FNAME) -> list[str]:
+    try:
+        with Path(fname).open(encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def save_progress_to_disk(member_id: str, fname: str = PROGRESS_FNAME) -> None:
+    Path(fname).parent.mkdir(parents=True, exist_ok=True)
+    with Path(fname).open("a", encoding="utf-8") as f:
+        f.write(f"{member_id}\n")
+
+
 def save_members_dict(members: list[Member], fname: str) -> None:
     with Path(fname).open("w", encoding="utf8") as f:
         json.dump(
@@ -220,7 +235,11 @@ def get_bio_fname(member: Member) -> str:
 
 
 @cache
-async def create_member_file(member: Member, *, save_to_disk: bool = True) -> dict:
+async def create_member_file(
+    member: Member,
+    *,
+    save_to_disk: bool = True,
+) -> dict[str, Any]:
     if member.bot:
         return {}
 

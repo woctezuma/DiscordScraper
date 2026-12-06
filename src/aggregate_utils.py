@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Any
 
 from internal.constants import (
     AGGREGATED_PROFILES_FNAME,
@@ -9,7 +10,7 @@ from internal.utils import list_individual_profiles
 
 
 def save_aggregate_to_disk(
-    aggregate: dict,
+    aggregate: dict[str, dict[str, Any]],
     output_fname: str = AGGREGATED_PROFILES_FNAME,
 ) -> None:
     with Path(f"{OUTPUT_FOLDER_NAME}/{output_fname}").open(
@@ -19,8 +20,8 @@ def save_aggregate_to_disk(
         json.dump(aggregate, f, indent=2, ensure_ascii=False)
 
 
-def aggregate_profiles(output_fname: str = "") -> dict:
-    d = {}
+def aggregate_profiles(output_fname: str = "") -> dict[str, dict[str, Any]]:
+    d: dict[str, dict[str, Any]] = {}
     for fname in list_individual_profiles():
         with Path(fname).open(encoding="utf-8") as f:
             data = json.load(f)

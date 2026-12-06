@@ -5,5 +5,10 @@
   "max_num_requests": 50,
   "purge_old_data": false,
   "download_bio": true,
-  "channel_id": 0
+  "channel_id": 0,
+  "skip_bots": true,
+  "min_join_days": 0,
+  "required_roles": [],
+  "export_format": "json",
+  "concurrency_limit": 5
 }
