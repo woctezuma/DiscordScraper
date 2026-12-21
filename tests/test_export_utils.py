@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import src.export_utils as export_utils
 from src.export_utils import (
     export_to_csv,
     export_to_json,
@@ -45,3 +46,21 @@ class TestExportToTxt:
         content = output.read_text()
         assert "123" in content
         assert "test" in content
+
+
+class TestExportPaths:
+    def test_default_exports_create_parent_directory(
+        self,
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        output_dir = tmp_path / "missing" / "DataScraped"
+        monkeypatch.setattr(export_utils, "OUTPUT_FOLDER_NAME", str(output_dir))
+
+        export_to_json({})
+        export_to_csv({"123": {"id": 123}})
+        export_to_txt({})
+
+        assert (output_dir / "profiles.json").is_file()
+        assert (output_dir / "profiles.csv").is_file()
+        assert (output_dir / "profiles.txt").is_file()

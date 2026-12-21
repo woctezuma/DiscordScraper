@@ -34,9 +34,9 @@ class DummyMember(NamedTuple):
 
 
 def filter_out_specific_ids(
-    members: list[Member],
+    members: list[Member | DummyMember],
     specific_ids: set[int],
-) -> list[Member]:
+) -> list[Member | DummyMember]:
     skipped_member_ids = frozenset(specific_ids)
     return [e for e in members if e.id not in skipped_member_ids]
 
@@ -152,7 +152,7 @@ def get_members_dict(members: list[Member]) -> dict[int, dict[str, Any]]:
             "tag_name": e.primary_guild.tag if e.primary_guild else None,
             "tag_guild_id": e.primary_guild.id if e.primary_guild else None,
             "created_at": e.created_at.timestamp(),
-            "joined_at": e.joined_at.timestamp(),
+            "joined_at": e.joined_at.timestamp() if e.joined_at else None,
             "premium_since": e.premium_since.timestamp() if e.premium_since else None,
             "avatar": strip_parameters(e.avatar.url) if e.avatar else None,
             "guild_avatar": strip_parameters(e.guild_avatar.url)
@@ -226,7 +226,7 @@ def clean_string(string_to_clean: str) -> str | None:
     )
 
 
-def get_bio_fname(member: Member) -> str:
+def get_bio_fname(member: Member | DummyMember) -> str:
     num_digits = 2
     prefix = str(int(member.id))[:num_digits]
     folder_name = f"{MEMBER_FOLDER_NAME}/{prefix}"
@@ -234,15 +234,11 @@ def get_bio_fname(member: Member) -> str:
     return f"{folder_name}/{member.id}.json"
 
 
-@cache
 async def create_member_file(
-    member: Member,
+    member: Member | DummyMember,
     *,
     save_to_disk: bool = True,
 ) -> dict[str, Any]:
-    if member.bot:
-        return {}
-
     profile = await member.guild.fetch_member_profile(
         member.id,
         with_mutual_friends=False,
