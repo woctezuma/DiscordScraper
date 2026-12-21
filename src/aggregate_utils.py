@@ -1,4 +1,5 @@
 import json
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,24 @@ def save_aggregate_to_disk(
     aggregate: dict[str, dict[str, Any]],
     output_fname: str = AGGREGATED_PROFILES_FNAME,
 ) -> None:
-    with Path(f"{OUTPUT_FOLDER_NAME}/{output_fname}").open(
-        "w",
-        encoding="utf8",
-    ) as f:
-        json.dump(aggregate, f, indent=2, ensure_ascii=False)
+    output_path = Path(f"{OUTPUT_FOLDER_NAME}/{output_fname}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf8",
+            dir=output_path.parent,
+            prefix=f".{output_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            temporary_path = Path(f.name)
+            json.dump(aggregate, f, indent=2, ensure_ascii=False)
+        temporary_path.replace(output_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def aggregate_profiles(output_fname: str = "") -> dict[str, dict[str, Any]]:

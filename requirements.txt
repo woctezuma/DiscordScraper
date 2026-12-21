@@ -1,3 +1,4 @@
 discord.py-self @ git+https://github.com/dolfies/discord.py-self.git
+pytest
 requests
 rich==12.0.0

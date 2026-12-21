@@ -9,13 +9,18 @@ from src.load_aggregate_from_disk import load_aggregate_from_disk
 EXPORT_FORMATS = ["json", "csv", "txt"]
 
 
+def _get_output_path(output_fname: str, default_fname: str) -> Path:
+    output_path = Path(output_fname or f"{OUTPUT_FOLDER_NAME}/{default_fname}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    return output_path
+
+
 def export_to_json(
     data: dict[str, dict[str, Any]],
     output_fname: str = "",
 ) -> None:
-    if not output_fname:
-        output_fname = f"{OUTPUT_FOLDER_NAME}/profiles.json"
-    with Path(output_fname).open("w", encoding="utf-8") as f:
+    output_path = _get_output_path(output_fname, "profiles.json")
+    with output_path.open("w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False, sort_keys=True)
 
 
@@ -29,18 +34,16 @@ def export_to_csv(
     data: dict[str, dict[str, Any]],
     output_fname: str = "",
 ) -> None:
-    if not output_fname:
-        output_fname = f"{OUTPUT_FOLDER_NAME}/profiles.csv"
-
     if not data:
         return
 
+    output_path = _get_output_path(output_fname, "profiles.csv")
     all_keys: set[str] = set()
     for profile in data.values():
         all_keys.update(profile.keys())
     fieldnames = sorted(all_keys)
 
-    with Path(output_fname).open("w", encoding="utf-8", newline="") as f:
+    with output_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for _member_id, profile in sorted(data.items(), key=lambda x: int(x[0])):
@@ -52,15 +55,14 @@ def export_to_txt(
     data: dict[str, dict[str, Any]],
     output_fname: str = "",
 ) -> None:
-    if not output_fname:
-        output_fname = f"{OUTPUT_FOLDER_NAME}/profiles.txt"
+    output_path = _get_output_path(output_fname, "profiles.txt")
     lines = []
     for member_id, profile in sorted(data.items(), key=lambda x: int(x[0])):
         lines.append(f"=== Member ID: {member_id} ===")
         for key, val in sorted(profile.items()):
             lines.append(f"  {key}: {_flatten_value(val)}")
         lines.append("")
-    with Path(output_fname).open("w", encoding="utf-8") as f:
+    with output_path.open("w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
 
